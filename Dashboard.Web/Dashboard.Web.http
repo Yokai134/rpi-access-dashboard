@@ -1,0 +1,6 @@
+@Dashboard.Web_HostAddress = http://localhost:5120
+
+GET {{Dashboard.Web_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
