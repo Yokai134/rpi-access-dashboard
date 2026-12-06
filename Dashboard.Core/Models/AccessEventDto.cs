@@ -28,5 +28,4 @@ public class AccessEventDto
 
     /// <summary>Причина отказа в виде строки (для отображения).</summary>
     public string Reason { get; set; } = string.Empty;
-}}
 }

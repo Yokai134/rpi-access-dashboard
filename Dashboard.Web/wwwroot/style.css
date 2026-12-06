@@ -1,0 +1,28 @@
+﻿/* Общий фон страницы */
+body {
+    background-color: #f8f9fa;
+}
+
+/* Тени для карточек, чтобы они выглядели объемными */
+.card {
+    margin-bottom: 20px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    border: none;
+}
+
+/* Немного скруглим углы у заголовков карточек */
+.card-header {
+    border-top-left-radius: 8px;
+    border-top-right-radius: 8px;
+}
+
+/* Стили для статуса двери */
+.status-open {
+    color: #198754 !important; /* Зеленый */
+    font-weight: bold;
+}
+
+.status-closed {
+    color: #dc3545 !important; /* Красный */
+    font-weight: bold;
+}

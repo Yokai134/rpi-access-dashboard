@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Dashboard.Infrastructure.Api;
 
 /// <summary>
-/// HTTP-клиент для взаимодействия с микросервисами.
+/// HTTP-клиент для общения с Sensors и Actuator.
 /// </summary>
 public class ApiClient : IApiClient
 {
@@ -20,9 +20,6 @@ public class ApiClient : IApiClient
     private readonly IApiSettings _settings;
     private readonly ILogger<ApiClient> _logger;
 
-    /// <summary>
-    /// Инициализирует клиент API.
-    /// </summary>
     public ApiClient(HttpClient httpClient, IApiSettings settings, ILogger<ApiClient> logger)
     {
         _httpClient = httpClient;
@@ -30,9 +27,7 @@ public class ApiClient : IApiClient
         _logger = logger;
     }
 
-    /// <summary>
-    /// Получить историю событий из сервиса Sensors.
-    /// </summary>
+    /// <summary>Получить историю событий.</summary>
     public async Task<IEnumerable<AccessEventDto>> GetEventsAsync(CancellationToken ct = default)
     {
         try
@@ -43,20 +38,19 @@ public class ApiClient : IApiClient
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка получения событий из Sensors");
+            _logger.LogError(ex, "Ошибка получения событий");
             return Enumerable.Empty<AccessEventDto>();
         }
     }
 
-    /// <summary>
-    /// Отправить команду на открытие двери в Actuator.
-    /// </summary>
-    public async Task<bool> OpenDoorAsync(Guid userId, CancellationToken ct = default)
+    /// <summary>Отправить команду на открытие двери.</summary>
+    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default)
     {
         try
         {
             var url = $"{_settings.ActuatorBaseUrl}/api/open";
-            var response = await _httpClient.PostAsJsonAsync(url, new { UserId = userId }, ct);
+            // Передаем и userId, и deviceId
+            var response = await _httpClient.PostAsJsonAsync(url, new { UserId = userId, DeviceId = deviceId }, ct);
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex)

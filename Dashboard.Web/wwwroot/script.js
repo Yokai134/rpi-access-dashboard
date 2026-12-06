@@ -1,0 +1,73 @@
+﻿// Адрес нашего API (при необходимости поменяй порт)
+const API_BASE_URL = 'http://localhost:7058/api';
+
+// Функция для загрузки истории
+async function loadHistory() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/history`);
+        if (!response.ok) throw new Error('Ошибка сервера');
+
+        const events = await response.json();
+        const tbody = document.getElementById('history-table');
+        tbody.innerHTML = '';
+
+        if (events.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">История пуста</td></tr>';
+            return;
+        }
+
+        events.forEach(ev => {
+            const tr = document.createElement('tr');
+            const time = new Date(ev.timestamp).toLocaleTimeString();
+            const badge = ev.isGranted
+                ? '<span class="badge bg-success">Пропущен</span>'
+                : '<span class="badge bg-danger">Отказано</span>';
+
+            tr.innerHTML = `
+                <td>${time}</td>
+                <td>${ev.userFullName}</td>
+                <td>${badge}</td>
+                <td>${ev.reason || '-'}</td>
+            `;
+            tbody.appendChild(tr);
+        });
+    } catch (error) {
+        console.error(error);
+        document.getElementById('history-table').innerHTML = '<tr><td colspan="4" class="text-danger">Ошибка связи с сервером</td></tr>';
+    }
+}
+
+// Функция для открытия двери
+async function openDoor() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/open`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer test-token' // Заглушка для авторизации
+            },
+            body: JSON.stringify({
+                userId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+                deviceId: "11111111-1111-1111-1111-111111111111"
+            })
+        });
+
+        const statusEl = document.getElementById('door-status');
+
+        if (response.ok) {
+            statusEl.innerHTML = 'Статус: <span class="status-open">Открыта</span>';
+            // Обновляем историю через полсекунды, чтобы дверь успела "открыться"
+            setTimeout(() => loadHistory(), 500);
+        } else {
+            alert('Ошибка открытия. Проверь, запущен ли Actuator.');
+        }
+    } catch (error) {
+        console.error(error);
+        alert('Нет связи с сервером.');
+    }
+}
+
+// Загружаем историю при старте страницы
+document.addEventListener('DOMContentLoaded', () => {
+    loadHistory();
+});

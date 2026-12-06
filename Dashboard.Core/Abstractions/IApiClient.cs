@@ -23,7 +23,8 @@ public interface IApiClient
     /// Отправить команду на открытие двери.
     /// </summary>
     /// <param name="userId">Идентификатор пользователя, инициирующего открытие.</param>
+    /// <param name="deviceId">Идентификатор двери.</param>
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>True, если дверь успешно открыта.</returns>
-    Task<bool> OpenDoorAsync(Guid userId, CancellationToken ct = default);
+    Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default);
 }

@@ -1,44 +1,63 @@
+using Dashboard.Core.Abstractions;
+using Dashboard.Core.Services;
+using Dashboard.Infrastructure.Api;
+using Dashboard.Infrastructure.Services;
+using Dashboard.Web.DTO;
+using LoginRequest = Dashboard.Web.DTO.LoginRequest;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
-builder.Services.AddEndpointsApiExplorer();
-builder.Services.AddSwaggerGen();
+builder.Services.AddSingleton<IApiSettings>(new ApiSettings
+{
+    SensorsBaseUrl = builder.Configuration["ApiUrls:Sensors"] ?? "http://localhost:5001",
+    ActuatorBaseUrl = builder.Configuration["ApiUrls:Actuator"] ?? "http://localhost:5002"
+});
+
+builder.Services.AddHttpClient<IApiClient, ApiClient>();
+builder.Services.AddSingleton<IAuthService, DashboardAuthService>();
+builder.Services.AddSingleton<IDeviceService, DashboardDeviceService>();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<DashboardService>();
+
+builder.Services.AddCors(options => options.AddPolicy("AllowAll", p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
 var app = builder.Build();
+app.UseCors("AllowAll");
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
-// Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+/// <summary>
+/// Авторизация.
+/// </summary>
+/// <param name="req">DTO с логином и паролем.</param>
+/// <param name="service">Главный сервис.</param>
+/// <returns>Данные сессии.</returns>
+app.MapPost("/api/login", async (LoginRequest req, DashboardService service) =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
+    var session = await service.LoginAsync(req.Login, req.Password);
+    return session != null ? Results.Ok(session) : Results.Unauthorized();
+});
 
-app.UseHttpsRedirection();
+/// <summary>
+/// Получить историю (с кэшем).
+/// </summary>
+/// <param name="service">Главный сервис.</param>
+/// <returns>Список событий.</returns>
+app.MapGet("/api/history", async (DashboardService service) =>
+    Results.Ok(await service.GetHistoryAsync()));
 
-var summaries = new[]
+/// <summary>
+/// Открыть дверь.
+/// </summary>
+/// <param name="req">DTO с ID пользователя и двери.</param>
+/// <param name="ctx">HTTP-контекст.</param>
+/// <param name="service">Главный сервис.</param>
+/// <returns>Результат операции.</returns>
+app.MapPost("/api/open", async (OpenDoorRequest req, HttpContext ctx, DashboardService service) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+    if (!ctx.Request.Headers.ContainsKey("Authorization")) return Results.Unauthorized();
+    var result = await service.OpenDoorAsync(req.UserId, req.DeviceId);
+    return result ? Results.Ok() : Results.BadRequest();
+});
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}

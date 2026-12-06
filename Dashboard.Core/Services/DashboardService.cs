@@ -43,4 +43,12 @@ public class DashboardService
     {
         return await _authService.LoginAsync(login, password, ct);
     }
+
+    /// <summary>
+    /// Открыть дверь.
+    /// </summary>
+    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default)
+    {
+        return await _apiClient.OpenDoorAsync(userId, deviceId, ct);
+    }
 }
