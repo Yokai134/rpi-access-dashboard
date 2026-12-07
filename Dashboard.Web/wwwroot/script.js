@@ -1,5 +1,10 @@
 ﻿// Адрес нашего API (при необходимости поменяй порт)
-const API_BASE_URL = 'http://localhost:7058/api';
+const API_BASE_URL = 'https://localhost:7000/api';
+
+const token = localStorage.getItem('token');
+if (!token && window.location.pathname !== '/login.html') {
+    window.location.href = 'login.html';
+}
 
 // Функция для загрузки истории
 async function loadHistory() {
@@ -44,7 +49,7 @@ async function openDoor() {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': 'Bearer test-token' // Заглушка для авторизации
+                'Authorization': `Bearer ${token}` // Передаем токен!
             },
             body: JSON.stringify({
                 userId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
@@ -52,14 +57,11 @@ async function openDoor() {
             })
         });
 
-        const statusEl = document.getElementById('door-status');
-
         if (response.ok) {
-            statusEl.innerHTML = 'Статус: <span class="status-open">Открыта</span>';
-            // Обновляем историю через полсекунды, чтобы дверь успела "открыться"
+            document.getElementById('door-status').innerHTML = 'Статус: <span class="status-open">Открыта</span>';
             setTimeout(() => loadHistory(), 500);
         } else {
-            alert('Ошибка открытия. Проверь, запущен ли Actuator.');
+            alert('Ошибка открытия. Проверь Actuator.');
         }
     } catch (error) {
         console.error(error);

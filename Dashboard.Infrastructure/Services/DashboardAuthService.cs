@@ -10,29 +10,22 @@ using Dashboard.Core.Models;
 namespace Dashboard.Infrastructure.Services;
 
 /// <summary>
-/// Простая реализация сервиса авторизации (для MVP).
+/// Сервис авторизации, который делегирует проверку микросервису Sensors.
 /// </summary>
 public class DashboardAuthService : IAuthService
 {
+    private readonly IApiClient _apiClient;
+
+    public DashboardAuthService(IApiClient apiClient)
+    {
+        _apiClient = apiClient;
+    }
+
     /// <summary>
-    /// Проверяет логин и пароль.
-    /// В реальной системе здесь был бы запрос к Sensors (или к базе).
+    /// Проверяет логин и пароль через Sensors.
     /// </summary>
     public async Task<UserSession?> LoginAsync(string login, string password, CancellationToken ct = default)
     {
-        await Task.Delay(100, ct); // Имитация запроса
-
-        if (login == "admin" && password == "123")
-        {
-            return new UserSession
-            {
-                UserId = Guid.NewGuid(),
-                FullName = "Администратор",
-                Role = "Admin",
-                Token = Guid.NewGuid().ToString()
-            };
-        }
-
-        return null; // Неверный логин или пароль
+        return await _apiClient.LoginAsync(login, password, ct);
     }
 }

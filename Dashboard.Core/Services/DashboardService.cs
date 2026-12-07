@@ -47,8 +47,8 @@ public class DashboardService
     /// <summary>
     /// Открыть дверь.
     /// </summary>
-    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default)
+    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default)
     {
-        return await _apiClient.OpenDoorAsync(userId, deviceId, ct);
+        return await _apiClient.OpenDoorAsync(userId, deviceId, token, ct);
     }
 }

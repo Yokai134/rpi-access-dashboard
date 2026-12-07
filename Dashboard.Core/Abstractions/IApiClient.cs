@@ -26,5 +26,21 @@ public interface IApiClient
     /// <param name="deviceId">Идентификатор двери.</param>
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>True, если дверь успешно открыта.</returns>
-    Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default);
+    Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default);
+
+    /// <summary>
+    /// Отправить логин и пароль в сервис Sensors для авторизации.
+    /// </summary>
+    /// <param name="login">Логин пользователя (номер карты).</param>
+    /// <param name="password">Пароль.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Данные сессии или null, если доступ запрещен.</returns>
+    Task<UserSession?> LoginAsync(string login, string password, CancellationToken ct = default);
+
+    /// <summary>
+    /// Получить список всех дверей из сервиса Actuator.
+    /// </summary>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO дверей.</returns>
+    Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
 }

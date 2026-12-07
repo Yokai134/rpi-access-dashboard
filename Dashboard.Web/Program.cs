@@ -34,7 +34,12 @@ app.UseStaticFiles();
 /// <returns>Äàííûå ñåññèè.</returns>
 app.MapPost("/api/login", async (LoginRequest req, DashboardService service) =>
 {
+    Console.WriteLine($"!!! ÏÎËÓ×ÅÍ ÇÀÏĞÎÑ ÍÀ ËÎÃÈÍ: {req.Login} !!!"); // <--- ÄÎÁÀÂÜ İÒÎ
+
     var session = await service.LoginAsync(req.Login, req.Password);
+
+    Console.WriteLine($"!!! ĞÅÇÓËÜÒÀÒ: {(session != null ? "OK" : "FAIL")} !!!"); // <--- È İÒÎ
+
     return session != null ? Results.Ok(session) : Results.Unauthorized();
 });
 
@@ -55,8 +60,10 @@ app.MapGet("/api/history", async (DashboardService service) =>
 /// <returns>Ğåçóëüòàò îïåğàöèè.</returns>
 app.MapPost("/api/open", async (OpenDoorRequest req, HttpContext ctx, DashboardService service) =>
 {
-    if (!ctx.Request.Headers.ContainsKey("Authorization")) return Results.Unauthorized();
-    var result = await service.OpenDoorAsync(req.UserId, req.DeviceId);
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+
+    var result = await service.OpenDoorAsync(req.UserId, req.DeviceId, token);
     return result ? Results.Ok() : Results.BadRequest();
 });
 

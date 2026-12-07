@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Dashboard.Infrastructure.Api;
 
 /// <summary>
-/// HTTP-клиент для общения с Sensors и Actuator.
+/// HTTP-клиент для общения с микросервисами Sensors и Actuator.
 /// </summary>
 public class ApiClient : IApiClient
 {
@@ -20,6 +20,12 @@ public class ApiClient : IApiClient
     private readonly IApiSettings _settings;
     private readonly ILogger<ApiClient> _logger;
 
+    /// <summary>
+    /// Инициализирует клиент API.
+    /// </summary>
+    /// <param name="httpClient">Экземпляр HttpClient для запросов.</param>
+    /// <param name="settings">Настройки с адресами микросервисов.</param>
+    /// <param name="logger">Логгер для записи событий.</param>
     public ApiClient(HttpClient httpClient, IApiSettings settings, ILogger<ApiClient> logger)
     {
         _httpClient = httpClient;
@@ -27,36 +33,112 @@ public class ApiClient : IApiClient
         _logger = logger;
     }
 
-    /// <summary>Получить историю событий.</summary>
+    /// <summary>
+    /// Получить историю событий проходов из сервиса Sensors.
+    /// </summary>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO событий.</returns>
     public async Task<IEnumerable<AccessEventDto>> GetEventsAsync(CancellationToken ct = default)
     {
         try
         {
             var url = $"{_settings.SensorsBaseUrl}/api/events";
-            return await _httpClient.GetFromJsonAsync<IEnumerable<AccessEventDto>>(url, ct)
-                   ?? Enumerable.Empty<AccessEventDto>();
+            _logger.LogInformation("Запрос к Sensors: GET {Url}", url);
+
+            var response = await _httpClient.GetFromJsonAsync<IEnumerable<AccessEventDto>>(url, ct);
+            _logger.LogInformation("Ответ от Sensors получен (события)");
+            return response ?? Enumerable.Empty<AccessEventDto>();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка получения событий");
+            _logger.LogError(ex, "Ошибка при получении событий из Sensors");
             return Enumerable.Empty<AccessEventDto>();
         }
     }
 
-    /// <summary>Отправить команду на открытие двери.</summary>
-    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, CancellationToken ct = default)
+    /// <summary>
+    /// Отправить команду на открытие двери в сервис Actuator.
+    /// </summary>
+    /// <param name="userId">Идентификатор пользователя.</param>
+    /// <param name="deviceId">Идентификатор двери.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>True, если дверь успешно открыта.</returns>
+    public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default)
     {
         try
         {
             var url = $"{_settings.ActuatorBaseUrl}/api/open";
-            // Передаем и userId, и deviceId
-            var response = await _httpClient.PostAsJsonAsync(url, new { UserId = userId, DeviceId = deviceId }, ct);
+            _logger.LogInformation("Запрос к Actuator: POST {Url}", url);
+
+            var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Headers.Add("Authorization", $"Bearer {token}");
+            request.Content = JsonContent.Create(new { UserId = userId, DeviceId = deviceId });
+
+            var response = await _httpClient.SendAsync(request, ct);
+
+            _logger.LogInformation("Ответ от Actuator: {StatusCode}", response.StatusCode);
             return response.IsSuccessStatusCode;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Ошибка отправки команды в Actuator");
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Отправить логин и пароль в сервис Sensors для авторизации.
+    /// </summary>
+    /// <param name="login">Логин (номер карты).</param>
+    /// <param name="password">Пароль.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Данные сессии или null, если доступ запрещен.</returns>
+    public async Task<UserSession?> LoginAsync(string login, string password, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.SensorsBaseUrl}/api/auth/login";
+            _logger.LogInformation("Запрос логина к Sensors: POST {Url}", url);
+
+            var response = await _httpClient.PostAsJsonAsync(url, new { login, password }, ct);
+            _logger.LogInformation("Ответ от Sensors (логин): {StatusCode}", response.StatusCode);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Sensors отказал в логине. Код: {StatusCode}", response.StatusCode);
+                return null;
+            }
+
+            var session = await response.Content.ReadFromJsonAsync<UserSession>(cancellationToken: ct);
+            _logger.LogInformation("Успешный логин. Пользователь: {Name}", session?.FullName);
+            return session;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при логине через Sensors");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Получить список всех дверей из сервиса Actuator.
+    /// </summary>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO дверей.</returns>
+    public async Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.ActuatorBaseUrl}/api/devices";
+            _logger.LogInformation("Запрос к Actuator: GET {Url}", url);
+
+            var response = await _httpClient.GetFromJsonAsync<IEnumerable<DeviceDto>>(url, ct);
+            return response ?? Enumerable.Empty<DeviceDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка при получении списка дверей");
+            return Enumerable.Empty<DeviceDto>();
         }
     }
 }
