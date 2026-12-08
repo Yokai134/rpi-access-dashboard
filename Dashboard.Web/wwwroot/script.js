@@ -69,6 +69,40 @@ async function openDoor() {
     }
 }
 
+/// <summary>
+/// Запрос на открытие двери по ID текущего пользователя.
+/// </summary>
+async function requestAccess() {
+    const sessionJson = localStorage.getItem('user');
+    if (!sessionJson) {
+        alert('Сессия истекла. Войдите заново.');
+        window.location.href = 'login.html';
+        return;
+    }
+
+    const session = JSON.parse(sessionJson);
+
+    try {
+        const response = await fetch(`${API_BASE_URL}/access/request`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${session.token}`
+            },
+            body: JSON.stringify({ userId: session.userId })
+        });
+
+        if (response.ok) {
+            alert('Дверь открыта.');
+            loadHistory();
+        } else {
+            alert('Доступ запрещен.');
+        }
+    } catch (e) {
+        alert('Ошибка связи.');
+    }
+}
+
 // Загружаем историю при старте страницы
 document.addEventListener('DOMContentLoaded', () => {
     loadHistory();

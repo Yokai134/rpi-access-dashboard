@@ -67,4 +67,15 @@ app.MapPost("/api/open", async (OpenDoorRequest req, HttpContext ctx, DashboardS
     return result ? Results.Ok() : Results.BadRequest();
 });
 
+app.MapPost("/api/access/request", async (RequestAccessDto req, HttpContext ctx, DashboardService service) =>
+{
+    // Проверяем токен
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+
+    // Передаем ID и токен в сервис
+    var result = await service.RequestAccessAsync(req.UserId, token);
+    return result ? Results.Ok() : Results.BadRequest();
+});
+
 app.Run();

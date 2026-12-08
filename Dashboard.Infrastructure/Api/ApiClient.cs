@@ -141,4 +141,31 @@ public class ApiClient : IApiClient
             return Enumerable.Empty<DeviceDto>();
         }
     }
+
+    /// <summary>
+    /// Запросить доступ (отправить ID в Сенсор).
+    /// </summary>
+    public async Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.SensorsBaseUrl}/api/access/request";
+            _logger.LogInformation("Запрос доступа к Sensors: POST {Url}", url);
+
+            // Формируем запрос с заголовком авторизации
+            var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Headers.Add("Authorization", $"Bearer {token}");
+            request.Content = JsonContent.Create(new { userId });
+
+            var response = await _httpClient.SendAsync(request, ct);
+            _logger.LogInformation("Ответ от Sensors (доступ): {StatusCode}", response.StatusCode);
+
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка запроса доступа в Sensors");
+            return false;
+        }
+    }
 }

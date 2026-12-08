@@ -51,4 +51,12 @@ public class DashboardService
     {
         return await _apiClient.OpenDoorAsync(userId, deviceId, token, ct);
     }
+
+    /// <summary>
+    /// Запросить доступ (отправить ID в Сенсор).
+    /// </summary>
+    public async Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default)
+    {
+        return await _apiClient.RequestAccessAsync(userId, token, ct);
+    }
 }

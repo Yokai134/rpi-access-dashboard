@@ -43,4 +43,13 @@ public interface IApiClient
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>Коллекция DTO дверей.</returns>
     Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Запросить доступ (отправить ID в Сенсор).
+    /// </summary>
+    /// <param name="userId">ID пользователя.</param>
+    /// <param name="token">Токен авторизации.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>True, если доступ разрешен.</returns>
+    Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default);
 }
