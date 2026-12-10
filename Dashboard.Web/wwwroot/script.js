@@ -1,109 +1,139 @@
-﻿// Адрес нашего API (при необходимости поменяй порт)
+﻿// Константы ролей (совпадают с C# Enum Role)
+const Role = {
+    Student: 0,
+    Teacher: 1,
+    Admin: 2,
+    Blocked: 3
+};
+
 const API_BASE_URL = 'https://localhost:7000/api';
 
+// Получаем данные сессии из localStorage
+const session = JSON.parse(localStorage.getItem('user'));
 const token = localStorage.getItem('token');
+
+// Проверка авторизации
 if (!token && window.location.pathname !== '/login.html') {
     window.location.href = 'login.html';
 }
 
-// Функция для загрузки истории
+/// <summary>
+/// Загрузить текущий статус двери.
+/// </summary>
+async function loadStatus() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/devices`);
+        const devices = await response.json();
+        const statusEl = document.getElementById('door-status');
+
+        // Берем первую дверь из списка (у нас она одна)
+        if (devices && devices.length > 0) {
+            const device = devices[0];
+
+            if (device.isBroken) {
+                statusEl.innerHTML = 'Статус: <span class="text-warning">Заблокирована</span>';
+            } else if (device.isOpen) {
+                statusEl.innerHTML = 'Статус: <span class="text-success">Открыта</span>';
+            } else {
+                statusEl.innerHTML = 'Статус: <span class="text-danger">Закрыта</span>';
+            }
+        }
+    } catch (e) {
+        document.getElementById('door-status').textContent = 'Статус: Ошибка связи';
+    }
+}
+
+/// <summary>
+/// Загрузить историю проходов (с фильтром по роли).
+/// </summary>
 async function loadHistory() {
     try {
-        const response = await fetch(`${API_BASE_URL}/history`);
-        if (!response.ok) throw new Error('Ошибка сервера');
+        // Формируем URL
+        let url = `${API_BASE_URL}/history`;
 
+        // Если НЕ Админ и НЕ Учитель — показываем только свои логи
+        if (session && session.role !== Role.Admin && session.role !== Role.Teacher) {
+            url += `?userId=${session.userId}`;
+        }
+
+        const response = await fetch(url);
         const events = await response.json();
         const tbody = document.getElementById('history-table');
         tbody.innerHTML = '';
 
-        if (events.length === 0) {
+        if (!events || events.length === 0) {
             tbody.innerHTML = '<tr><td colspan="4" class="text-center text-muted">История пуста</td></tr>';
             return;
         }
 
         events.forEach(ev => {
             const tr = document.createElement('tr');
-            const time = new Date(ev.timestamp).toLocaleTimeString();
             const badge = ev.isGranted
                 ? '<span class="badge bg-success">Пропущен</span>'
                 : '<span class="badge bg-danger">Отказано</span>';
 
             tr.innerHTML = `
-                <td>${time}</td>
+                <td>${new Date(ev.timestamp).toLocaleTimeString()}</td>
                 <td>${ev.userFullName}</td>
                 <td>${badge}</td>
                 <td>${ev.reason || '-'}</td>
             `;
             tbody.appendChild(tr);
         });
-    } catch (error) {
-        console.error(error);
-        document.getElementById('history-table').innerHTML = '<tr><td colspan="4" class="text-danger">Ошибка связи с сервером</td></tr>';
-    }
-}
-
-// Функция для открытия двери
-async function openDoor() {
-    try {
-        const response = await fetch(`${API_BASE_URL}/open`, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${token}` // Передаем токен!
-            },
-            body: JSON.stringify({
-                userId: "3fa85f64-5717-4562-b3fc-2c963f66afa6",
-                deviceId: "11111111-1111-1111-1111-111111111111"
-            })
-        });
-
-        if (response.ok) {
-            document.getElementById('door-status').innerHTML = 'Статус: <span class="status-open">Открыта</span>';
-            setTimeout(() => loadHistory(), 500);
-        } else {
-            alert('Ошибка открытия. Проверь Actuator.');
-        }
-    } catch (error) {
-        console.error(error);
-        alert('Нет связи с сервером.');
+    } catch (e) {
+        document.getElementById('history-table').innerHTML = '<tr><td colspan="4" class="text-danger">Ошибка связи</td></tr>';
     }
 }
 
 /// <summary>
-/// Запрос на открытие двери по ID текущего пользователя.
+/// Создать нового пользователя (только для Админа).
 /// </summary>
-async function requestAccess() {
-    const sessionJson = localStorage.getItem('user');
-    if (!sessionJson) {
-        alert('Сессия истекла. Войдите заново.');
-        window.location.href = 'login.html';
+async function createUser() {
+    if (!session || session.role !== Role.Admin) {
+        alert('Нет прав');
         return;
     }
 
-    const session = JSON.parse(sessionJson);
+    const fullName = prompt('Введите ФИО:');
+    const cardNumber = prompt('Введите номер карты:');
+    if (!fullName || !cardNumber) return;
 
     try {
-        const response = await fetch(`${API_BASE_URL}/access/request`, {
+        const response = await fetch(`${API_BASE_URL}/users`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${session.token}`
+                'Authorization': `Bearer ${token}`
             },
-            body: JSON.stringify({ userId: session.userId })
+            body: JSON.stringify({ fullName, cardNumber, role: Role.Student, isActive: true })
         });
 
         if (response.ok) {
-            alert('Дверь открыта.');
-            loadHistory();
-        } else {
-            alert('Доступ запрещен.');
+            alert('Пользователь создан');
+            loadHistory(); // Обновляем историю
         }
     } catch (e) {
-        alert('Ошибка связи.');
+        alert('Ошибка создания пользователя');
     }
 }
 
-// Загружаем историю при старте страницы
+// Инициализация при загрузке страницы
 document.addEventListener('DOMContentLoaded', () => {
+    // Загружаем данные сразу
+    loadStatus();
     loadHistory();
+
+    // Обновляем каждые 3 секунды
+    setInterval(() => {
+        loadStatus();
+        loadHistory();
+    }, 3000);
+
+    // Скрываем кнопку создания для не-админов
+    if (session && session.role === Role.Admin) {
+        const adminLink = document.getElementById('admin-link');
+        if (adminLink) {
+            adminLink.style.display = 'inline-block'; // Показываем кнопку
+        }
+    }
 });

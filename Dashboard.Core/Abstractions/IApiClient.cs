@@ -13,11 +13,12 @@ namespace Dashboard.Core.Abstractions;
 public interface IApiClient
 {
     /// <summary>
-    /// Получить список всех событий проходов.
+    /// Получить историю событий (с фильтром по пользователю).
     /// </summary>
+    /// <param name="userId">ID пользователя (если передан, возвращаются только его события).</param>
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>Коллекция DTO событий.</returns>
-    Task<IEnumerable<AccessEventDto>> GetEventsAsync(CancellationToken ct = default);
+    Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, CancellationToken ct = default);
 
     /// <summary>
     /// Отправить команду на открытие двери.
@@ -43,6 +44,7 @@ public interface IApiClient
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>Коллекция DTO дверей.</returns>
     Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
+
 
     /// <summary>
     /// Запросить доступ (отправить ID в Сенсор).

@@ -13,6 +13,18 @@ namespace Dashboard.Core.Abstractions;
 /// </summary>
 public interface IDeviceService
 {
-    /// <summary>Получает список всех дверей и их текущее состояние.</summary>
+    /// <summary>
+    /// Получает список всех дверей и их текущее состояние.
+    /// </summary>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO дверей.</returns>
     Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Получает текущее состояние конкретной двери.
+    /// </summary>
+    /// <param name="deviceId">ID двери.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>DTO состояния двери или null.</returns>
+    Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default);
 }

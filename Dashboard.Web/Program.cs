@@ -48,8 +48,8 @@ app.MapPost("/api/login", async (LoginRequest req, DashboardService service) =>
 /// </summary>
 /// <param name="service">Главный сервис.</param>
 /// <returns>Список событий.</returns>
-app.MapGet("/api/history", async (DashboardService service) =>
-    Results.Ok(await service.GetHistoryAsync()));
+app.MapGet("/api/history", async (Guid? userId, DashboardService service) =>
+    Results.Ok(await service.GetHistoryAsync(userId)));
 
 /// <summary>
 /// Открыть дверь.

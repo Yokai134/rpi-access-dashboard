@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using Dashboard.Core.Abstractions;
 using Dashboard.Core.Models;
 using Dashboard.Core.Services;
-using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using Xunit;
 
@@ -21,7 +20,6 @@ public class DashboardServiceTests
     private readonly Mock<IApiClient> _mockApiClient;
     private readonly Mock<IDeviceService> _mockDeviceService;
     private readonly Mock<IAuthService> _mockAuthService;
-    private readonly IMemoryCache _cache;
     private readonly DashboardService _service;
 
     public DashboardServiceTests()
@@ -29,30 +27,31 @@ public class DashboardServiceTests
         _mockApiClient = new Mock<IApiClient>();
         _mockDeviceService = new Mock<IDeviceService>();
         _mockAuthService = new Mock<IAuthService>();
-        _cache = new MemoryCache(new MemoryCacheOptions());
 
-        // Передаем все три зависимости, как в реальном конструкторе
+        // Передаем все три зависимости
         _service = new DashboardService(_mockApiClient.Object, _mockDeviceService.Object, _mockAuthService.Object);
     }
 
     /// <summary>
-    /// Проверяем, что GetHistoryAsync всегда запрашивает свежие данные из API.
+    /// Проверяем, что GetHistoryAsync передает userId в ApiClient.
     /// </summary>
     [Fact]
-    public async Task GetHistoryAsync_AlwaysCallsApi()
+    public async Task GetHistoryAsync_PassesUserIdToApiClient()
     {
         // Arrange
         var testEvents = new List<AccessEventDto> { new() { Id = Guid.NewGuid() } };
-        _mockApiClient.Setup(x => x.GetEventsAsync(It.IsAny<CancellationToken>()))
+        var userId = Guid.NewGuid();
+
+        // Настраиваем мок: ApiClient должен вернуть события при вызове с userId
+        _mockApiClient.Setup(x => x.GetEventsAsync(userId, It.IsAny<CancellationToken>()))
                       .ReturnsAsync(testEvents);
 
         // Act
-        await _service.GetHistoryAsync();
-        await _service.GetHistoryAsync();
+        await _service.GetHistoryAsync(userId);
 
         // Assert
-        // Так как кэша нет, API должен быть вызван 2 раза
-        _mockApiClient.Verify(x => x.GetEventsAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+        // Проверяем, что ApiClient был вызван именно с этим userId
+        _mockApiClient.Verify(x => x.GetEventsAsync(userId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>
@@ -75,4 +74,4 @@ public class DashboardServiceTests
         Assert.True(result);
         _mockApiClient.Verify(x => x.RequestAccessAsync(userId, token, It.IsAny<CancellationToken>()), Times.Once);
     }
-}
+}}

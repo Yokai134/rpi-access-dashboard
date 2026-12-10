@@ -34,24 +34,25 @@ public class ApiClient : IApiClient
     }
 
     /// <summary>
-    /// Получить историю событий проходов из сервиса Sensors.
+    /// Получить историю событий (с фильтрацией по пользователю).
     /// </summary>
-    /// <param name="ct">Токен отмены операции.</param>
+    /// <param name="userId">ID пользователя для фильтрации (null — все события).</param>
+    /// <param name="ct">Токен отмены.</param>
     /// <returns>Коллекция DTO событий.</returns>
-    public async Task<IEnumerable<AccessEventDto>> GetEventsAsync(CancellationToken ct = default)
+    public async Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, CancellationToken ct = default)
     {
         try
         {
             var url = $"{_settings.SensorsBaseUrl}/api/events";
-            _logger.LogInformation("Запрос к Sensors: GET {Url}", url);
+            if (userId.HasValue) url += $"?userId={userId}";
 
+            _logger.LogInformation("Запрос к Sensors: GET {Url}", url);
             var response = await _httpClient.GetFromJsonAsync<IEnumerable<AccessEventDto>>(url, ct);
-            _logger.LogInformation("Ответ от Sensors получен (события)");
             return response ?? Enumerable.Empty<AccessEventDto>();
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Ошибка при получении событий из Sensors");
+            _logger.LogError(ex, "Ошибка получения событий");
             return Enumerable.Empty<AccessEventDto>();
         }
     }
@@ -166,6 +167,27 @@ public class ApiClient : IApiClient
         {
             _logger.LogError(ex, "Ошибка запроса доступа в Sensors");
             return false;
+        }
+    }
+
+    /// <summary>
+    /// Получить текущее состояние двери.
+    /// </summary>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>DTO состояния двери или null при ошибке.</returns>
+    public async Task<DeviceStateDto?> GetDeviceStateAsync(CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.ActuatorBaseUrl}/api/state";
+            _logger.LogInformation("Запрос к Actuator: GET {Url}", url);
+
+            return await _httpClient.GetFromJsonAsync<DeviceStateDto>(url, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка получения статуса двери");
+            return null;
         }
     }
 }
