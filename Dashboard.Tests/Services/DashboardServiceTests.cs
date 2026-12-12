@@ -74,4 +74,4 @@ public class DashboardServiceTests
         Assert.True(result);
         _mockApiClient.Verify(x => x.RequestAccessAsync(userId, token, It.IsAny<CancellationToken>()), Times.Once);
     }
-}}
+}

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Logging;
 namespace Dashboard.Infrastructure.Api;
 
 /// <summary>
-/// HTTP-клиент для общения с микросервисами Sensors и Actuator.
+/// HTTP-клиент для взаимодействия с микросервисами Sensors и Actuator.
 /// </summary>
 public class ApiClient : IApiClient
 {
@@ -21,7 +21,7 @@ public class ApiClient : IApiClient
     private readonly ILogger<ApiClient> _logger;
 
     /// <summary>
-    /// Инициализирует клиент API.
+    /// Инициализирует новый экземпляр HTTP-клиента.
     /// </summary>
     /// <param name="httpClient">Экземпляр HttpClient для запросов.</param>
     /// <param name="settings">Настройки с адресами микросервисов.</param>
@@ -37,7 +37,7 @@ public class ApiClient : IApiClient
     /// Получить историю событий (с фильтрацией по пользователю).
     /// </summary>
     /// <param name="userId">ID пользователя для фильтрации (null — все события).</param>
-    /// <param name="ct">Токен отмены.</param>
+    /// <param name="ct">Токен отмены операции.</param>
     /// <returns>Коллекция DTO событий.</returns>
     public async Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, CancellationToken ct = default)
     {
@@ -62,6 +62,7 @@ public class ApiClient : IApiClient
     /// </summary>
     /// <param name="userId">Идентификатор пользователя.</param>
     /// <param name="deviceId">Идентификатор двери.</param>
+    /// <param name="token">Токен авторизации.</param>
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>True, если дверь успешно открыта.</returns>
     public async Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default)
@@ -144,8 +145,12 @@ public class ApiClient : IApiClient
     }
 
     /// <summary>
-    /// Запросить доступ (отправить ID в Сенсор).
+    /// Запросить доступ (отправить ID пользователя в Sensors).
     /// </summary>
+    /// <param name="userId">ID пользователя.</param>
+    /// <param name="token">Токен авторизации.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>True, если доступ разрешен.</returns>
     public async Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default)
     {
         try
@@ -153,7 +158,6 @@ public class ApiClient : IApiClient
             var url = $"{_settings.SensorsBaseUrl}/api/access/request";
             _logger.LogInformation("Запрос доступа к Sensors: POST {Url}", url);
 
-            // Формируем запрос с заголовком авторизации
             var request = new HttpRequestMessage(HttpMethod.Post, url);
             request.Headers.Add("Authorization", $"Bearer {token}");
             request.Content = JsonContent.Create(new { userId });
@@ -171,9 +175,9 @@ public class ApiClient : IApiClient
     }
 
     /// <summary>
-    /// Получить текущее состояние двери.
+    /// Получить текущее состояние двери (открыта/закрыта/сломана).
     /// </summary>
-    /// <param name="ct">Токен отмены.</param>
+    /// <param name="ct">Токен отмены операции.</param>
     /// <returns>DTO состояния двери или null при ошибке.</returns>
     public async Task<DeviceStateDto?> GetDeviceStateAsync(CancellationToken ct = default)
     {
@@ -188,6 +192,95 @@ public class ApiClient : IApiClient
         {
             _logger.LogError(ex, "Ошибка получения статуса двери");
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Получить список всех пользователей из сервиса Sensors.
+    /// </summary>
+    /// <param name="token">Токен авторизации.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO пользователей.</returns>
+    public async Task<IEnumerable<UserDto>> GetUsersAsync(string token, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.SensorsBaseUrl}/api/users";
+            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Add("Authorization", $"Bearer {token}");
+
+            var response = await _httpClient.SendAsync(request, ct);
+            if (!response.IsSuccessStatusCode) return Enumerable.Empty<UserDto>();
+
+            return await response.Content.ReadFromJsonAsync<IEnumerable<UserDto>>(cancellationToken: ct)
+                   ?? Enumerable.Empty<UserDto>();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка получения пользователей");
+            return Enumerable.Empty<UserDto>();
+        }
+    }
+
+    /// <summary>
+    /// Создать новую дверь в сервисе Sensors.
+    /// </summary>
+    /// <param name="device">DTO с названием и типом двери.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>True, если дверь создана.</returns>
+    public async Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.SensorsBaseUrl}/api/devices/create";
+            var response = await _httpClient.PostAsJsonAsync(url, device, ct);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка создания двери");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Получить текущее состояние двери.
+    /// </summary>
+    /// <param name="deviceId">ID двери.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>DTO состояния двери или null.</returns>
+    public async Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.ActuatorBaseUrl}/api/state";
+            return await _httpClient.GetFromJsonAsync<DeviceStateDto>(url, ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка получения статуса двери");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Создать нового пользователя.
+    /// </summary>
+    public async Task<bool> CreateUserAsync(UserDto user, string token, CancellationToken ct = default)
+    {
+        try
+        {
+            var url = $"{_settings.SensorsBaseUrl}/api/users";
+            var request = new HttpRequestMessage(HttpMethod.Post, url);
+            request.Headers.Add("Authorization", $"Bearer {token}");
+            request.Content = JsonContent.Create(user);
+            var response = await _httpClient.SendAsync(request, ct);
+            return response.IsSuccessStatusCode;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Ошибка создания пользователя");
+            return false;
         }
     }
 }

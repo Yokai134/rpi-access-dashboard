@@ -54,4 +54,33 @@ public interface IApiClient
     /// <param name="ct">Токен отмены.</param>
     /// <returns>True, если доступ разрешен.</returns>
     Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default);
+
+    /// <summary>
+    /// Получить список всех пользователей.
+    /// </summary>
+    /// <param name="token">Токен авторизации.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>Коллекция DTO пользователей.</returns>
+    Task<IEnumerable<UserDto>> GetUsersAsync(string token, CancellationToken ct = default);
+
+    /// <summary>
+    /// Создать новую дверь.
+    /// </summary>
+    /// <param name="device">DTO с названием и типом двери.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>True, если дверь создана.</returns>
+    Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default);
+
+    /// <summary>
+    /// Получить текущее состояние двери.
+    /// </summary>
+    /// <param name="deviceId">ID двери.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>DTO состояния двери или null.</returns>
+    Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Создать нового пользователя.
+    /// </summary>
+    Task<bool> CreateUserAsync(UserDto user, string token, CancellationToken ct = default);
 }

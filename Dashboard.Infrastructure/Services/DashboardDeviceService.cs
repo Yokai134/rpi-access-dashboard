@@ -6,66 +6,56 @@ using System.Threading.Tasks;
 
 using Dashboard.Core.Abstractions;
 using Dashboard.Core.Models;
-using Microsoft.Extensions.Logging;
 
 namespace Dashboard.Infrastructure.Services;
 
 /// <summary>
-/// Сервис для получения списка дверей и их состояния.
-/// Реализует взаимодействие с микросервисом Actuator через ApiClient.
+/// Реализация сервиса для работы с устройствами.
+/// Делегирует запросы в HTTP-клиент (ApiClient).
 /// </summary>
 public class DashboardDeviceService : IDeviceService
 {
     private readonly IApiClient _apiClient;
-    private readonly ILogger<DashboardDeviceService> _logger;
 
     /// <summary>
     /// Инициализирует новый экземпляр сервиса устройств.
     /// </summary>
-    /// <param name="apiClient">HTTP-клиент для связи с микросервисами.</param>
-    /// <param name="logger">Логгер для записи событий.</param>
-    public DashboardDeviceService(IApiClient apiClient, ILogger<DashboardDeviceService> logger)
+    /// <param name="apiClient">Клиент для связи с микросервисами.</param>
+    public DashboardDeviceService(IApiClient apiClient)
     {
         _apiClient = apiClient;
-        _logger = logger;
     }
 
     /// <summary>
-    /// Получает список всех дверей и их текущее состояние.
+    /// Получить список всех дверей.
     /// </summary>
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>Коллекция DTO дверей.</returns>
     public async Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default)
     {
-        _logger.LogInformation("Запрос списка устройств...");
-
-        // Идем в ApiClient, который стучится в Actuator
         return await _apiClient.GetDevicesAsync(ct);
     }
 
     /// <summary>
-    /// Получает текущее состояние конкретной двери по её ID.
+    /// Создать новую дверь.
     /// </summary>
-    /// <param name="deviceId">Уникальный идентификатор двери.</param>
+    /// <param name="device">DTO с названием и типом двери.</param>
     /// <param name="ct">Токен отмены операции.</param>
-    /// <returns>DTO состояния двери или null, если дверь не найдена.</returns>
+    /// <returns>True, если дверь создана.</returns>
+    public async Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default)
+    {
+        return await _apiClient.CreateDeviceAsync(device, ct);
+    }
+
+    /// <summary>
+    /// Получить состояние конкретной двери.
+    /// </summary>
+    /// <param name="deviceId">ID двери.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>DTO состояния двери или null.</returns>
     public async Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default)
     {
-        _logger.LogInformation("Запрос состояния двери {DeviceId}...", deviceId);
-
-        // Получаем список всех дверей
-        var devices = await _apiClient.GetDevicesAsync(ct);
-
-        // Ищем нужную
-        var device = devices.FirstOrDefault(d => d.Id == deviceId);
-
-        if (device == null) return null;
-
-        // Возвращаем состояние
-        return new DeviceStateDto
-        {
-            IsOpen = device.IsOpen,
-            IsBroken = device.IsBroken
-        };
+        // Вызываем ApiClient, который умеет получать состояние двери
+        return await _apiClient.GetDeviceStateAsync(deviceId, ct);
     }
 }

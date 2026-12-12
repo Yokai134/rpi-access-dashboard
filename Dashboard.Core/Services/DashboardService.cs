@@ -102,4 +102,34 @@ public class DashboardService
     {
         return await _apiClient.RequestAccessAsync(userId, token, ct);
     }
+
+    /// <summary>
+    /// Получить список всех пользователей (проксирует запрос в Сенсор).
+    /// </summary>
+    /// <param name="token">Токен авторизации.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>Коллекция DTO пользователей.</returns>
+    public async Task<IEnumerable<UserDto>> GetUsersAsync(string token, CancellationToken ct = default)
+    {
+        return await _apiClient.GetUsersAsync(token, ct);
+    }
+
+    /// <summary>
+    /// Создать новую дверь.
+    /// </summary>
+    /// <param name="device">DTO с названием и типом двери.</param>
+    /// <param name="ct">Токен отмены.</param>
+    /// <returns>True, если дверь создана.</returns>
+    public async Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default)
+    {
+        return await _deviceService.CreateDeviceAsync(device, ct);
+    }
+
+    /// <summary>
+    /// Создать нового пользователя.
+    /// </summary>
+    public async Task<bool> CreateUserAsync(UserDto user, string token, CancellationToken ct = default)
+    {
+        return await _apiClient.CreateUserAsync(user, token, ct);
+    }
 }

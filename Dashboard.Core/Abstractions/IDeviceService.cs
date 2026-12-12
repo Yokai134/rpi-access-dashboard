@@ -27,4 +27,12 @@ public interface IDeviceService
     /// <param name="ct">Токен отмены операции.</param>
     /// <returns>DTO состояния двери или null.</returns>
     Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Создать новую дверь.
+    /// </summary>
+    /// <param name="device">DTO с названием и типом двери.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>True, если дверь создана.</returns>
+    Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default);
 }

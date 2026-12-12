@@ -1,4 +1,5 @@
 using Dashboard.Core.Abstractions;
+using Dashboard.Core.Models;
 using Dashboard.Core.Services;
 using Dashboard.Infrastructure.Api;
 using Dashboard.Infrastructure.Services;
@@ -75,6 +76,58 @@ app.MapPost("/api/access/request", async (RequestAccessDto req, HttpContext ctx,
 
     // Передаем ID и токен в сервис
     var result = await service.RequestAccessAsync(req.UserId, token);
+    return result ? Results.Ok() : Results.BadRequest();
+});
+
+/// <summary>
+/// Получить список всех дверей (проксирует запрос в Actuator).
+/// </summary>
+/// <param name="service">Главный сервис дашборда.</param>
+/// <returns>Список DTO дверей.</returns>
+app.MapGet("/api/devices", async (DashboardService service) =>
+    Results.Ok(await service.GetDevicesAsync()));
+
+/// <summary>
+/// Получить список всех пользователей (проксирует запрос в Sensors).
+/// </summary>
+/// <param name="ctx">HTTP-контекст (для проверки токена).</param>
+/// <param name="service">Главный сервис дашборда.</param>
+/// <returns>Список пользователей.</returns>
+app.MapGet("/api/users", async (HttpContext ctx, DashboardService service) =>
+{
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+
+    var users = await service.GetUsersAsync(token);
+    return Results.Ok(users);
+});
+
+/// <summary>
+/// Получить список всех дверей (проксирует запрос в микросервис Sensors).
+/// </summary>
+/// <param name="service">Главный сервис дашборда.</param>
+/// <returns>Список DTO дверей в формате JSON.</returns>
+app.MapGet("/api/devices/list", async (DashboardService service) =>
+    Results.Ok(await service.GetDevicesAsync()));
+
+/// <summary>
+/// Создать новую дверь (проксирует запрос в микросервис Sensors).
+/// </summary>
+/// <param name="device">DTO с названием и типом устройства.</param>
+/// <param name="service">Главный сервис дашборда.</param>
+/// <returns>Результат операции (200 OK или 400 Bad Request).</returns>
+app.MapPost("/api/devices/create", async (DeviceDto device, DashboardService service) =>
+    Results.Ok(await service.CreateDeviceAsync(device)));
+
+/// <summary>
+/// Создать пользователя (проксирует в Sensors).
+/// </summary>
+app.MapPost("/api/users", async (UserDto user, HttpContext ctx, DashboardService service) =>
+{
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+
+    var result = await service.CreateUserAsync(user, token);
     return result ? Results.Ok() : Results.BadRequest();
 });
 
