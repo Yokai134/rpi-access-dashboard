@@ -4,22 +4,19 @@ using Dashboard.Core.Services;
 using Dashboard.Infrastructure.Api;
 using Dashboard.Infrastructure.Services;
 using Dashboard.Web.DTO;
-using LoginRequest = Dashboard.Web.DTO.LoginRequest;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton<IApiSettings>(new ApiSettings
 {
-    SensorsBaseUrl = builder.Configuration["ApiUrls:Sensors"] ?? "http://localhost:5001",
-    ActuatorBaseUrl = builder.Configuration["ApiUrls:Actuator"] ?? "http://localhost:5002"
+    SensorsBaseUrl = builder.Configuration["ApiUrls:Sensors"] ?? "https://localhost:7001",
+    ActuatorBaseUrl = builder.Configuration["ApiUrls:Actuator"] ?? "https://localhost:7002"
 });
-
 builder.Services.AddHttpClient<IApiClient, ApiClient>();
 builder.Services.AddSingleton<IAuthService, DashboardAuthService>();
 builder.Services.AddSingleton<IDeviceService, DashboardDeviceService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<DashboardService>();
-
 builder.Services.AddCors(options => options.AddPolicy("AllowAll", p => p.AllowAnyOrigin().AllowAnyMethod().AllowAnyHeader()));
 
 var app = builder.Build();
@@ -28,107 +25,92 @@ app.UseDefaultFiles();
 app.UseStaticFiles();
 
 /// <summary>
-/// Авторизация.
+/// Авторизация пользователя.
 /// </summary>
-/// <param name="req">DTO с логином и паролем.</param>
-/// <param name="service">Главный сервис.</param>
-/// <returns>Данные сессии.</returns>
 app.MapPost("/api/login", async (LoginRequest req, DashboardService service) =>
 {
-    Console.WriteLine($"!!! ПОЛУЧЕН ЗАПРОС НА ЛОГИН: {req.Login} !!!"); // <--- ДОБАВЬ ЭТО
-
     var session = await service.LoginAsync(req.Login, req.Password);
-
-    Console.WriteLine($"!!! РЕЗУЛЬТАТ: {(session != null ? "OK" : "FAIL")} !!!"); // <--- И ЭТО
-
     return session != null ? Results.Ok(session) : Results.Unauthorized();
-});
+}).WithTags("Auth");
 
 /// <summary>
-/// Получить историю (с кэшем).
+/// Завершение сессии (логаут).
 /// </summary>
-/// <param name="service">Главный сервис.</param>
-/// <returns>Список событий.</returns>
-app.MapGet("/api/history", async (Guid? userId, DashboardService service) =>
-    Results.Ok(await service.GetHistoryAsync(userId)));
+app.MapPost("/api/logout", async (HttpContext ctx, IApiClient apiClient) =>
+{
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (!string.IsNullOrEmpty(token))
+    {
+        using var client = new HttpClient();
+        client.DefaultRequestHeaders.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        await client.PostAsync($"{builder.Services.BuildServiceProvider().GetRequiredService<IApiSettings>().SensorsBaseUrl}/api/auth/logout", null);
+    }
+    return Results.Ok();
+}).WithTags("Auth");
 
 /// <summary>
-/// Открыть дверь.
+/// Получить историю событий.
 /// </summary>
-/// <param name="req">DTO с ID пользователя и двери.</param>
-/// <param name="ctx">HTTP-контекст.</param>
-/// <param name="service">Главный сервис.</param>
-/// <returns>Результат операции.</returns>
+app.MapGet("/api/history", async (HttpContext ctx, DashboardService service, DateTime? dateFrom, bool? granted) =>
+{
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+    var events = await service.GetHistoryAsync(null, token, dateFrom, granted);
+    return Results.Ok(events);
+}).WithTags("History");
+
+/// <summary>
+/// Открыть дверь через Sensors.
+/// </summary>
 app.MapPost("/api/open", async (OpenDoorRequest req, HttpContext ctx, DashboardService service) =>
 {
     var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
-
     var result = await service.OpenDoorAsync(req.UserId, req.DeviceId, token);
-    return result ? Results.Ok() : Results.BadRequest();
-});
+    return result ? Results.Ok() : Results.BadRequest(new { error = "Доступ запрещён" });
+}).WithTags("Access");
 
-app.MapPost("/api/access/request", async (RequestAccessDto req, HttpContext ctx, DashboardService service) =>
+/// <summary>
+/// Получить список дверей (с токеном для фильтрации по ролям).
+/// </summary>
+app.MapGet("/api/devices/list", async (HttpContext ctx, DashboardService service) =>
 {
-    // Проверяем токен
     var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
-
-    // Передаем ID и токен в сервис
-    var result = await service.RequestAccessAsync(req.UserId, token);
-    return result ? Results.Ok() : Results.BadRequest();
-});
+    return Results.Ok(await service.GetDevicesAsync(token));
+}).WithTags("Devices");
 
 /// <summary>
-/// Получить список всех дверей (проксирует запрос в Actuator).
+/// Получить список пользователей.
 /// </summary>
-/// <param name="service">Главный сервис дашборда.</param>
-/// <returns>Список DTO дверей.</returns>
-app.MapGet("/api/devices", async (DashboardService service) =>
-    Results.Ok(await service.GetDevicesAsync()));
-
-/// <summary>
-/// Получить список всех пользователей (проксирует запрос в Sensors).
-/// </summary>
-/// <param name="ctx">HTTP-контекст (для проверки токена).</param>
-/// <param name="service">Главный сервис дашборда.</param>
-/// <returns>Список пользователей.</returns>
 app.MapGet("/api/users", async (HttpContext ctx, DashboardService service) =>
 {
     var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
-
-    var users = await service.GetUsersAsync(token);
-    return Results.Ok(users);
-});
+    return Results.Ok(await service.GetUsersAsync(token));
+}).WithTags("Users");
 
 /// <summary>
-/// Получить список всех дверей (проксирует запрос в микросервис Sensors).
+/// Создать новую дверь.
 /// </summary>
-/// <param name="service">Главный сервис дашборда.</param>
-/// <returns>Список DTO дверей в формате JSON.</returns>
-app.MapGet("/api/devices/list", async (DashboardService service) =>
-    Results.Ok(await service.GetDevicesAsync()));
+app.MapPost("/api/devices/create", async (DeviceDto device, HttpContext ctx, DashboardService service) =>
+{
+    var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
+    if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
+    var result = await service.CreateDeviceAsync(device, token);
+    return result ? Results.Ok() : Results.BadRequest(new { error = "Не удалось создать дверь" });
+}).WithTags("Devices");
 
 /// <summary>
-/// Создать новую дверь (проксирует запрос в микросервис Sensors).
-/// </summary>
-/// <param name="device">DTO с названием и типом устройства.</param>
-/// <param name="service">Главный сервис дашборда.</param>
-/// <returns>Результат операции (200 OK или 400 Bad Request).</returns>
-app.MapPost("/api/devices/create", async (DeviceDto device, DashboardService service) =>
-    Results.Ok(await service.CreateDeviceAsync(device)));
-
-/// <summary>
-/// Создать пользователя (проксирует в Sensors).
+/// Создать пользователя.
 /// </summary>
 app.MapPost("/api/users", async (UserDto user, HttpContext ctx, DashboardService service) =>
 {
     var token = ctx.Request.Headers["Authorization"].ToString().Replace("Bearer ", "");
     if (string.IsNullOrEmpty(token)) return Results.Unauthorized();
-
     var result = await service.CreateUserAsync(user, token);
-    return result ? Results.Ok() : Results.BadRequest();
-});
+    return result ? Results.Ok() : Results.BadRequest(new { error = "Не удалось создать пользователя" });
+}).WithTags("Users");
 
 app.Run();

@@ -1,32 +1,37 @@
 ﻿/// <summary>
-/// Обработчик формы входа на дашборд.
+/// Обработчик формы входа.
 /// </summary>
-document.getElementById('loginForm').addEventListener('submit', async (e) => {
-    e.preventDefault();
+const loginForm = document.getElementById('loginForm');
+if (loginForm) {
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const loginInput = document.getElementById('login');
+        const passwordInput = document.getElementById('password');
+        const errorEl = document.getElementById('error');
 
-    const login = document.getElementById('login').value;
-    const password = document.getElementById('password').value;
-    const errorEl = document.getElementById('error');
+        if (!loginInput || !passwordInput || !errorEl) return;
 
-    try {
-        // Стучимся в наш же Dashboard API (проксирует запрос в Sensors)
-        const response = await fetch('/api/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ login, password })
-        });
+        const login = loginInput.value.trim();
+        const password = passwordInput.value;
+        errorEl.textContent = '';
 
-        if (!response.ok) throw new Error('Неверный логин (номер карты)');
+        try {
+            const response = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ login, password })
+            });
 
-        const data = await response.json();
+            if (!response.ok) {
+                throw new Error('Неверный номер карты или пользователь заблокирован');
+            }
 
-        // Сохраняем токен в localStorage
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data));
-
-        // Перенаправляем на главную
-        window.location.href = 'index.html';
-    } catch (err) {
-        errorEl.textContent = err.message;
-    }
-});
+            const data = await response.json();
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data));
+            window.location.href = 'index.html';
+        } catch (err) {
+            errorEl.textContent = err.message;
+        }
+    });
+}

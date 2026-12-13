@@ -2,79 +2,71 @@
 <html lang="ru">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Панель управления доступом</title>
-    <!-- Подключаем Bootstrap и свой CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-    <nav class="navbar navbar-dark bg-dark mb-4">
-        <div class="container">
-            <span class="navbar-brand mb-0 h1">🛡️ Система контроля доступа</span>
-
-            <!-- ВОТ СЮДА ДОБАВЛЯЕМ БЛОК С КНОПКАМИ -->
-            <div>
-                <a href="admin.html" id="admin-link" class="btn btn-warning btn-sm me-2" style="display:none;">
-                    ⚙️ Админ-панель
-                </a>
-                <button class="btn btn-outline-light btn-sm" onclick="logout()">Выйти</button>
-            </div>
-
+    <nav class="navbar">
+        <a class="navbar-brand" href="#" style="text-decoration: none; color: var(--text-primary); display: flex; align-items: center; gap: 0.5rem;">
+            🛡️ Система контроля доступа
+        </a>
+        <div style="display:flex;align-items:center;gap:0.7rem;">
+            <span class="user-badge" id="user-greeting" style="background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.25);padding:0.4rem 1rem;border-radius:2rem;color:white;font-size:0.85rem;">Гость</span>
+            <a id="admin-link" href="admin.html" class="btn btn-outline-light" style="display:none;">⚙️ Админ-панель</a>
+            <button class="btn btn-danger" onclick="logout()">Выйти</button>
         </div>
     </nav>
 
-    <div class="container">
-        <div class="row">
-            <!-- Панель управления -->
-            <div class="col-md-4">
-                <div class="card">
-                    <div class="card-header bg-primary text-white">
-                        Управление дверью
-                    </div>
-                    <div class="card-body text-center">
-                        <h5 class="card-title">Главный вход</h5>
-                        <p class="card-text text-muted" id="door-status">Статус: Закрыта</p>
-                        <button class="btn btn-success btn-lg w-100 mb-2" onclick="requestAccess()">
-                            🔓 Открыть дверь
-                        </button>
-                        <button class="btn btn-outline-secondary w-100" onclick="loadHistory()">
-                            🔄 Обновить данные
-                        </button>
-                    </div>
+    <div class="main-container">
+        <!-- Левая колонка: Двери -->
+        <div class="card">
+            <div class="card-header">🚪 Управление дверями</div>
+            <div class="card-body">
+                <div class="search-wrapper">
+                    <input type="text" class="search-box" id="door-search" placeholder="Поиск двери по названию..." oninput="renderDoors()">
                 </div>
+                <div id="doors-container">
+                    <p class="empty-state">Загрузка...</p>
+                </div>
+                <button class="btn btn-secondary" onclick="loadDoors()" style="margin-top:0.8rem;">🔄 Обновить данные</button>
             </div>
+        </div>
 
-            <!-- Таблица истории -->
-            <div class="col-md-8">
-                <div class="card">
-                    <div class="card-header bg-secondary text-white">
-                        История проходов
-                    </div>
-                    <div class="card-body">
-                        <div class="table-responsive">
-                            <table class="table table-hover">
-                                <thead>
-                                    <tr>
-                                        <th>Время</th>
-                                        <th>Пользователь</th>
-                                        <th>Статус</th>
-                                        <th>Причина</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="history-table">
-                                    <tr><td colspan="4" class="text-center">Загрузка...</td></tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
+        <!-- Правая колонка: История -->
+        <div class="card">
+            <div class="card-header">📋 История проходов</div>
+            <div class="card-body">
+                <!-- Фильтры ВНУТРИ card-body, но ПЕРЕД таблицей -->
+                <div class="filters-row">
+                    <input type="date" id="filter-date" onchange="loadHistory()">
+                    <select id="filter-status" onchange="loadHistory()">
+                        <option value="">Все события</option>
+                        <option value="true">Только успешные</option>
+                        <option value="false">Только отказы</option>
+                    </select>
+                    <button class="btn btn-primary btn-sm" onclick="loadHistory()">Обновить</button>
+                </div>
+
+                <!-- Таблица в отдельном блоке для скролла -->
+                <div style="flex:1;overflow-y:auto;min-height:0;">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Время</th>
+                                <th>Пользователь</th>
+                                <th>Статус</th>
+                                <th>Причина</th>
+                            </tr>
+                        </thead>
+                        <tbody id="history-table">
+                            <tr><td colspan="4" class="empty-state">Загрузка...</td></tr>
+                        </tbody>
+                    </table>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Подключаем наш JS -->
     <script src="script.js"></script>
 </body>
 </html>

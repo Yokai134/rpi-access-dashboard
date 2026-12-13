@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-
 using System.Net;
 using System.Net.Http.Json;
 using Dashboard.Core.Abstractions;
@@ -46,13 +45,14 @@ public class ApiClientTests
         var httpClient = new HttpClient(handlerMock.Object);
         var settings = new ApiSettings { SensorsBaseUrl = "https://localhost:7001" };
         var logger = new Mock<ILogger<ApiClient>>();
-
         var client = new ApiClient(httpClient, settings, logger.Object);
+
         var userId = Guid.NewGuid();
+        var deviceId = Guid.NewGuid(); // ДОБАВЛЕНО: ID двери
         var token = "test-token";
 
         // Act
-        var result = await client.RequestAccessAsync(userId, token);
+        var result = await client.RequestAccessAsync(userId, deviceId, token); // ИСПРАВЛЕНО: добавлен deviceId
 
         // Assert
         Assert.True(result);

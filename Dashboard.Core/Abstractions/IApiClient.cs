@@ -1,8 +1,7 @@
 ﻿using Dashboard.Core.Models;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Dashboard.Core.Abstractions;
@@ -13,74 +12,56 @@ namespace Dashboard.Core.Abstractions;
 public interface IApiClient
 {
     /// <summary>
-    /// Получить историю событий (с фильтром по пользователю).
+    /// Получить историю событий доступа.
     /// </summary>
-    /// <param name="userId">ID пользователя (если передан, возвращаются только его события).</param>
-    /// <param name="ct">Токен отмены операции.</param>
-    /// <returns>Коллекция DTO событий.</returns>
-    Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, CancellationToken ct = default);
+    Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, string token, CancellationToken ct = default);
 
     /// <summary>
-    /// Отправить команду на открытие двери.
+    /// Авторизация пользователя.
     /// </summary>
-    /// <param name="userId">Идентификатор пользователя, инициирующего открытие.</param>
-    /// <param name="deviceId">Идентификатор двери.</param>
-    /// <param name="ct">Токен отмены операции.</param>
-    /// <returns>True, если дверь успешно открыта.</returns>
-    Task<bool> OpenDoorAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default);
-
-    /// <summary>
-    /// Отправить логин и пароль в сервис Sensors для авторизации.
-    /// </summary>
-    /// <param name="login">Логин пользователя (номер карты).</param>
-    /// <param name="password">Пароль.</param>
-    /// <param name="ct">Токен отмены операции.</param>
-    /// <returns>Данные сессии или null, если доступ запрещен.</returns>
     Task<UserSession?> LoginAsync(string login, string password, CancellationToken ct = default);
 
     /// <summary>
-    /// Получить список всех дверей из сервиса Actuator.
+    /// Получить список дверей (с токеном для фильтрации на стороне Sensors).
     /// </summary>
-    /// <param name="ct">Токен отмены операции.</param>
-    /// <returns>Коллекция DTO дверей.</returns>
-    Task<IEnumerable<DeviceDto>> GetDevicesAsync(CancellationToken ct = default);
-
+    Task<IEnumerable<DeviceDto>> GetDevicesAsync(string token, CancellationToken ct = default);
 
     /// <summary>
-    /// Запросить доступ (отправить ID в Сенсор).
+    /// Запросить открытие двери через Sensors.
     /// </summary>
-    /// <param name="userId">ID пользователя.</param>
-    /// <param name="token">Токен авторизации.</param>
-    /// <param name="ct">Токен отмены.</param>
-    /// <returns>True, если доступ разрешен.</returns>
-    Task<bool> RequestAccessAsync(Guid userId, string token, CancellationToken ct = default);
+    Task<bool> RequestAccessAsync(Guid userId, Guid deviceId, string token, CancellationToken ct = default);
 
     /// <summary>
     /// Получить список всех пользователей.
     /// </summary>
-    /// <param name="token">Токен авторизации.</param>
-    /// <param name="ct">Токен отмены.</param>
-    /// <returns>Коллекция DTO пользователей.</returns>
     Task<IEnumerable<UserDto>> GetUsersAsync(string token, CancellationToken ct = default);
 
     /// <summary>
-    /// Создать новую дверь.
+    /// Создать новую дверь в Sensors.
     /// </summary>
-    /// <param name="device">DTO с названием и типом двери.</param>
-    /// <param name="ct">Токен отмены.</param>
-    /// <returns>True, если дверь создана.</returns>
-    Task<bool> CreateDeviceAsync(DeviceDto device, CancellationToken ct = default);
+    Task<bool> CreateDeviceAsync(DeviceDto device, string token, CancellationToken ct = default);
 
     /// <summary>
-    /// Получить текущее состояние двери.
+    /// Создать нового пользователя в Sensors.
+    /// </summary>
+    Task<bool> CreateUserAsync(UserDto user, string token, CancellationToken ct = default);
+
+    /// <summary>
+    /// Получить текущее состояние двери из Actuator.
     /// </summary>
     /// <param name="deviceId">ID двери.</param>
     /// <param name="ct">Токен отмены.</param>
-    /// <returns>DTO состояния двери или null.</returns>
+    /// <returns>DTO состояния двери или <c>null</c>.</returns>
     Task<DeviceStateDto?> GetDeviceStateAsync(Guid deviceId, CancellationToken ct = default);
 
     /// <summary>
-    /// Создать нового пользователя.
+    /// Получить историю событий доступа с фильтрами.
     /// </summary>
-    Task<bool> CreateUserAsync(UserDto user, string token, CancellationToken ct = default);
+    /// <param name="userId">ID пользователя для фильтрации (null — все).</param>
+    /// <param name="token">Токен авторизации (Bearer).</param>
+    /// <param name="dateFrom">Фильтр по начальной дате.</param>
+    /// <param name="granted">Фильтр по статусу прохода.</param>
+    /// <param name="ct">Токен отмены операции.</param>
+    /// <returns>Коллекция DTO событий.</returns>
+    Task<IEnumerable<AccessEventDto>> GetEventsAsync(Guid? userId, string token, DateTime? dateFrom = null, bool? granted = null, CancellationToken ct = default);
 }
